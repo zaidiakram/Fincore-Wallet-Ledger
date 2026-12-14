@@ -1,0 +1,46 @@
+# FinCore Architecture
+
+> Educational simulation. No real funds or personal data.
+
+## 1. Services
+
+| Folder | Technology | Responsibility |
+|---|---|---|
+| `frontend/` | Next.js | User interface only. Owns no data. Calls the backend API. |
+| `backend/` | Express | Main business API. Owns all core financial data. |
+| `analytics-service/` | FastAPI | Decimal calculations, risk analytics, AI. Reads core data read-only. |
+| PostgreSQL | - | Single source of truth. |
+| Redis | - | Cache and background jobs only. Never the source of truth. |
+
+If the Python service is down, wallets and transfers keep working.
+
+## 2. Data ownership
+
+| Data | Written by | Read by |
+|---|---|---|
+| Users, roles, sessions, customers, wallets, beneficiaries | backend | - |
+| Ledger, holds, settlements, transfers, idempotency keys | backend | analytics-service (read-only) |
+| Payment intents, refunds, reversals, webhooks, disputes, statements | backend | analytics-service (read-only) |
+| Audit log (append-only) | backend | ops roles |
+| Risk alerts, reconciliation reports, AI embeddings | analytics-service | backend |
+
+## 3. Tech stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Frontend | Next.js App Router, TypeScript, Tailwind | Required; Tailwind over MUI for quick responsive UI |
+| Data & forms | TanStack Query, Zod | Server data caching; same Zod schemas on backend |
+| Backend | Node.js, Express, REST | Required |
+| Python | FastAPI, Pydantic, pytest | Required |
+| Database | PostgreSQL + `node-pg-migrate` + `pg` (no ORM) | Ledger rules need SQL triggers, constraints and row locks; an ORM would add a layer but still need raw SQL |
+| Jobs | Redis + BullMQ | Background jobs run in the backend |
+| Auth | JWT access token + revocable refresh token, roles | Required |
+| Testing | Vitest, React Testing Library, Supertest, pytest, HTTPX, Playwright | Vitest over Jest: one test runner for frontend and backend |
+| DevOps | Git, GitHub, Docker Compose, GitHub Actions | Required |
+| Hosting | Cloud VM + Nginx + HTTPS + backups + monitoring | Covers all hosting requirements in one place |
+
+## 4. Key decisions
+
+- **Money** is stored as whole numbers in paise (`BIGINT`), never as floating point.
+- **Idempotency keys** live in PostgreSQL, not Redis, because they protect money movement.
+- **Concurrency** details are added in the transfer engine (A07).
