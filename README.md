@@ -1,1 +1,47 @@
-﻿# FinCore - Digital Wallet, Ledger & Payment Platform
+# FinCore - Digital Wallet, Ledger & Payment Platform
+
+> Educational simulation only. No real funds, banking credentials or personal data.
+
+## Project structure
+| Folder | Purpose |
+|---|---|
+| `frontend/` | Next.js customer and operations UI |
+| `backend/` | Express REST API + PostgreSQL migrations |
+| `analytics-service/` | FastAPI: calculations, risk analytics, AI |
+| `docs/` | Architecture doc and assessment evidence |
+
+Architecture, data ownership, tech stack and ER diagram: `docs/architecture.md`
+
+## Prerequisites
+Node.js 20.9+, Python 3.11+, Docker Desktop, Git.
+
+## Local setup
+    Copy-Item .env.example .env        # set your own local passwords
+    npm install
+    npm run infra:up                   # PostgreSQL (pgvector) + Redis
+    npm run infra:ps                   # both should show (healthy)
+    docker exec -it fincore-postgres createdb -U fincore fincore_test
+
+If port 5432 is busy, set POSTGRES_PORT=5433 in .env and use 5433 in both database URLs.
+
+## Database
+    npm run migrate:up -w backend      # dev database
+    npm run migrate:test -w backend    # test database
+    npm run migrate:down -w backend    # roll back last migration
+
+Seed data: the migration creates the required system ledger accounts
+(SYS_SETTLEMENT_INR, SYS_FEE_REVENUE_INR, SYS_SUSPENSE_INR).
+
+## Tests
+    npm run test -w backend
+
+## Assessments
+| Assessment | Status | Docs |
+|---|---|---|
+| A03 Ledger database | Done | docs/assessments/a03-ledger-database.md |
+
+## Git workflow
+- `main` is protected. All changes go through Pull Requests.
+- Branch names: feat/, fix/, chore/, docs/, test/, ci/, hotfix/
+- Commit messages follow Conventional Commits, e.g. feat(ledger): add balance check
+- Releases are tagged vMAJOR.MINOR.PATCH.

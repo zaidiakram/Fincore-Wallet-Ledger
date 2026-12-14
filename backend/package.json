@@ -1,0 +1,24 @@
+{
+  "name": "fincore-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate:up": "dotenv -e ../.env -- node-pg-migrate up -m migrations",
+    "migrate:down": "dotenv -e ../.env -- node-pg-migrate down -m migrations",
+    "migrate:test": "dotenv -e ../.env -- node-pg-migrate up -m migrations -d DATABASE_URL_TEST",
+    "test": "dotenv -e ../.env -- vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "dotenv-cli": "^11.1.0",
+    "node-pg-migrate": "^9.0.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
