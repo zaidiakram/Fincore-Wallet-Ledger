@@ -44,3 +44,17 @@ If the Python service is down, wallets and transfers keep working.
 - **Money** is stored as whole numbers in paise (`BIGINT`), never as floating point.
 - **Idempotency keys** live in PostgreSQL, not Redis, because they protect money movement.
 - **Concurrency** details are added in the transfer engine (A07).
+## 5. Database (ER diagram)
+
+```mermaid
+erDiagram
+  customers ||--o{ ledger_accounts : owns
+  ledger_accounts ||--o{ ledger_entries : "posted to"
+  ledger_transactions ||--|{ ledger_entries : contains
+  ledger_transactions |o--o| ledger_transactions : reverses
+  ledger_accounts ||--o{ holds : "reserves funds on"
+  ledger_transactions |o--o{ holds : captures
+  ledger_transactions |o--o| settlements : records
+```
+
+Full rules: `docs/assessments/a03-ledger-database.md`

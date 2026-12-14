@@ -1,8 +1,8 @@
-
 {
   "name": "fincore",
   "version": "0.1.0",
   "private": true,
+  "workspaces": ["backend"],
   "scripts": {
     "infra:up": "docker compose -f docker-compose.dev.yml up -d",
     "infra:down": "docker compose -f docker-compose.dev.yml down",
