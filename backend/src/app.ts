@@ -4,6 +4,7 @@ import { AppError, errorHandler, notFound, ok, requestContext } from './http';
 import { accountsRouter } from './modules/accounts/routes';
 import { auditRouter } from './modules/audit/routes';
 import { authRouter } from './modules/auth/routes';
+import { paymentsRouter } from './modules/payments/routes';
 import { transfersRouter } from './modules/transfers/routes';
 
 export function createApp() {
@@ -31,6 +32,7 @@ export function createApp() {
   v1.use('/audit-events', auditRouter);
   v1.use(accountsRouter);
   v1.use(transfersRouter);
+  v1.use(paymentsRouter);
   app.use('/api/v1', v1);
 
   app.use(notFound);
