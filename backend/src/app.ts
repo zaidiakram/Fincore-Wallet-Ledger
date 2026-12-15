@@ -1,4 +1,5 @@
 import express from 'express';
+import { accountsRouter } from './modules/accounts/routes';
 import { auditRouter } from './modules/audit/routes';
 import { authRouter } from './modules/auth/routes';
 import { pool } from './db';
@@ -27,6 +28,7 @@ export function createApp() {
   const v1 = express.Router();
   v1.use('/auth', authRouter);
   v1.use('/audit-events', auditRouter);
+  v1.use(accountsRouter);
   app.use('/api/v1', v1);
 
   app.use(notFound);
