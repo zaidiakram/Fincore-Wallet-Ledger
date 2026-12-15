@@ -1,14 +1,12 @@
-"""Small correctness and performance benchmark for app/calculations.py.
 
-Run from the repository root:
-    analytics-service\\.venv\\Scripts\\python analytics-service\\benchmark.py
-"""
 
 import random
 import time
 from decimal import ROUND_HALF_UP, Decimal
 
 from app.calculations import Record, accrued_interest, reconcile, summarize_statement, transfer_fee
+from app.risk import assess
+from app.synthetic import generate
 
 random.seed(42)  # same data on every run
 
@@ -58,6 +56,10 @@ def performance() -> None:
         f"  -> mismatches={len(result.amount_mismatches)}, missing_in_provider={len(result.missing_in_provider)}, "
         f"missing_in_ledger={len(result.missing_in_ledger)}, clean={result.is_clean}"
     )
+    
+    synthetic = generate(customers=1_000)
+    results = timed(f"risk assessment of {len(synthetic):,} synthetic transactions", lambda: assess(synthetic))
+    print(f"  -> customers={len(results)}, flagged={sum(1 for c in results if c.score > 0)}")
 
 
 if __name__ == "__main__":

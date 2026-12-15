@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api import router as calculations_router
+from app.risk_api import router as risk_router
 from app.calculations import CalculationError
 from app.config import get_settings
 
@@ -79,6 +80,7 @@ def create_app() -> FastAPI:
         return {"data": {"status": "ready"}, "requestId": request.state.request_id}
 
     app.include_router(calculations_router)
+    app.include_router(risk_router)
     return app
 
 

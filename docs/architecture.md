@@ -22,7 +22,8 @@ If the Python service is down, wallets and transfers keep working.
 | Ledger, holds, settlements, transfers, idempotency keys | backend | analytics-service (read-only) |
 | Payment intents, refunds, reversals, webhooks, disputes, statements | backend | analytics-service (read-only) |
 | Audit log (append-only) | backend | ops roles |
-| Risk alerts, reconciliation reports, AI embeddings | analytics-service | backend |
+| Risk scores and reconciliation results (computed on request, not stored) | analytics-service | backend |
+| AI embeddings (planned) | analytics-service | - |
 
 ## 3. Tech stack
 
