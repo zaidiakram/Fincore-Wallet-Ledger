@@ -35,6 +35,8 @@ If the Python service is down, wallets and transfers keep working.
 | Python | FastAPI, Pydantic, pytest | Required |
 | Database | PostgreSQL + `node-pg-migrate` + `pg` (no ORM) | Ledger rules need SQL triggers, constraints and row locks; an ORM would add a layer but still need raw SQL |
 | Jobs | Redis + BullMQ | Background jobs run in the backend |
+| Payments | Razorpay (test mode only, `rzp_test_` keys enforced) | Stripe accounts are invite-only in India; Razorpay test mode gives payment links, refunds and signed webhooks |
+| Email / SMS | Ethereal email sandbox, simulated SMS | Messages never reach real people; SMS is clearly labelled simulated |
 | Auth | JWT access token + revocable refresh token, roles | Required |
 | Testing | Vitest, React Testing Library, Supertest, pytest, HTTPX, Playwright | Vitest over Jest: one test runner for frontend and backend |
 | DevOps | Git, GitHub, Docker Compose, GitHub Actions | Required |
