@@ -1,0 +1,16 @@
+﻿Correctness 1: adding INR 0.10 one million times in a loop
+  float   -> 100000.00000133288
+  Decimal -> 100000.0
+
+Correctness 2: rounding INR 2.675 to paise (half-up)
+  float   -> 2.67   (2.675 is stored as 2.67499999...)
+  Decimal -> 2.68
+
+Performance
+  100,000 transfer fee quotes                         180.5 ms
+  interest for 1,000 accounts x 365 days              227.0 ms
+  statement summary of 100,000 entries                 10.4 ms
+  reconciliation of 100,000 vs 100,000 records        174.1 ms
+  -> mismatches=1, missing_in_provider=1, missing_in_ledger=1, clean=False
+  risk assessment of 65,484 synthetic transactions    150.2 ms
+  -> customers=1005, flagged=5

@@ -49,6 +49,7 @@ If port 5432 is busy, set POSTGRES_PORT=5433 in .env and use 5433 in both databa
 | A03 Ledger database | Done | docs/assessments/a03-ledger-database.md |
 | A04 Identity and authorization | Done | docs/assessments/a04-auth.md |
 | A05 Python calculations | Done | docs/assessments/a05-python-calculations.md |
+| A06 Risk analytics | Done | docs/assessments/a06-risk-analytics.md |
 | A07 Transfer engine | Done | docs/assessments/a07-transfer-engine.md |
 
 ## Git workflow
