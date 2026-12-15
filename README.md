@@ -21,6 +21,8 @@ Node.js 20.9+, Python 3.11+, Docker Desktop, Git.
     npm run infra:up                   # PostgreSQL (pgvector) + Redis
     npm run infra:ps                   # both should show (healthy)
     docker exec -it fincore-postgres createdb -U fincore fincore_test
+    python -m venv analytics-service\.venv
+    analytics-service\.venv\Scripts\python -m pip install -r analytics-service\requirements-dev.txt
 
 If port 5432 is busy, set POSTGRES_PORT=5433 in .env and use 5433 in both database URLs.
 
@@ -30,13 +32,15 @@ If port 5432 is busy, set POSTGRES_PORT=5433 in .env and use 5433 in both databa
     npm run migrate:down -w backend    # roll back last migration
     npm run seed -w backend            # demo users, one per role (local only)
 
-## Run the API
-    npm run dev -w backend             # http://localhost:4000
-    # GET /health, GET /ready, API under /api/v1
+## Run
+    npm run dev -w backend             # API on http://localhost:4000 (/health, /ready, /api/v1)
+    analytics-service\.venv\Scripts\python -m uvicorn app.main:app --app-dir analytics-service --env-file .env --port 8000
+                                       # analytics on http://localhost:8000 (Swagger: /docs)
 
 ## Tests
     npm run test -w backend
     npm run typecheck -w backend
+    analytics-service\.venv\Scripts\python -m pytest analytics-service -q
 
 ## Assessments
 | Assessment | Status | Docs |
@@ -44,10 +48,11 @@ If port 5432 is busy, set POSTGRES_PORT=5433 in .env and use 5433 in both databa
 | A02 REST APIs | In progress (accounts, wallets, beneficiaries, transfers, reversals done) | docs/assessments/a02-rest-apis.md |
 | A03 Ledger database | Done | docs/assessments/a03-ledger-database.md |
 | A04 Identity and authorization | Done | docs/assessments/a04-auth.md |
+| A05 Python calculations | Done | docs/assessments/a05-python-calculations.md |
 | A07 Transfer engine | Done | docs/assessments/a07-transfer-engine.md |
 
 ## Git workflow
 - `main` is protected. All changes go through Pull Requests.
 - Branch names: feat/, fix/, chore/, docs/, test/, ci/, hotfix/
-- Commit messages follow Conventional Commits, e.g. feat(transfers): add idempotency keys
+- Commit messages follow Conventional Commits, e.g. feat(analytics): add interest calculation
 - Releases are tagged vMAJOR.MINOR.PATCH.
