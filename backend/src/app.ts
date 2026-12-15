@@ -5,12 +5,17 @@ import { accountsRouter } from './modules/accounts/routes';
 import { auditRouter } from './modules/audit/routes';
 import { authRouter } from './modules/auth/routes';
 import { paymentsRouter } from './modules/payments/routes';
+import { webhookRouter } from './modules/payments/webhook';
 import { transfersRouter } from './modules/transfers/routes';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use(requestContext);
+
+  
+  app.use('/api/v1', webhookRouter);
+
   app.use(express.json({ limit: '100kb' }));
 
   // Liveness: is the process running?

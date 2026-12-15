@@ -6,7 +6,7 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   DATABASE_URL_TEST: z.string().optional(),
   JWT_ACCESS_SECRET: z.string().min(32),
-  // Payments: TEST keys only. A live key stops the server from starting.
+  REDIS_URL: z.string().min(1).optional(),
   RAZORPAY_KEY_ID: z.string().startsWith('rzp_test_', 'Only Razorpay TEST keys (rzp_test_...) are allowed').optional(),
   RAZORPAY_KEY_SECRET: z.string().min(10).optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().min(16).optional(),
@@ -25,9 +25,9 @@ export const config = {
   env: env.NODE_ENV,
   isTest,
   port: env.API_PORT,
-  // Tests always use the separate *_test database
   databaseUrl: isTest ? (env.DATABASE_URL_TEST ?? '') : env.DATABASE_URL,
   jwtAccessSecret: env.JWT_ACCESS_SECRET,
+  redisUrl: env.REDIS_URL,
   razorpay: {
     keyId: env.RAZORPAY_KEY_ID,
     keySecret: env.RAZORPAY_KEY_SECRET,
