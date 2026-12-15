@@ -16,7 +16,7 @@ Architecture, data ownership, tech stack and ER diagram: `docs/architecture.md`
 Node.js 20.9+, Python 3.11+, Docker Desktop, Git.
 
 ## Local setup
-    Copy-Item .env.example .env        # set your own local passwords
+    Copy-Item .env.example .env        # set your own local passwords and secrets
     npm install
     npm run infra:up                   # PostgreSQL (pgvector) + Redis
     npm run infra:ps                   # both should show (healthy)
@@ -28,20 +28,24 @@ If port 5432 is busy, set POSTGRES_PORT=5433 in .env and use 5433 in both databa
     npm run migrate:up -w backend      # dev database
     npm run migrate:test -w backend    # test database
     npm run migrate:down -w backend    # roll back last migration
+    npm run seed -w backend            # demo users, one per role (local only)
 
-Seed data: the migration creates the required system ledger accounts
-(SYS_SETTLEMENT_INR, SYS_FEE_REVENUE_INR, SYS_SUSPENSE_INR).
+## Run the API
+    npm run dev -w backend             # http://localhost:4000
+    # GET /health, GET /ready, API under /api/v1
 
 ## Tests
     npm run test -w backend
+    npm run typecheck -w backend
 
 ## Assessments
 | Assessment | Status | Docs |
 |---|---|---|
 | A03 Ledger database | Done | docs/assessments/a03-ledger-database.md |
+| A04 Identity and authorization | Done | docs/assessments/a04-auth.md |
 
 ## Git workflow
 - `main` is protected. All changes go through Pull Requests.
 - Branch names: feat/, fix/, chore/, docs/, test/, ci/, hotfix/
-- Commit messages follow Conventional Commits, e.g. feat(ledger): add balance check
+- Commit messages follow Conventional Commits, e.g. feat(auth): add refresh token rotation
 - Releases are tagged vMAJOR.MINOR.PATCH.

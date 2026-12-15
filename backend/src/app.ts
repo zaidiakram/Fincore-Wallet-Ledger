@@ -1,0 +1,35 @@
+import express from 'express';
+import { auditRouter } from './modules/audit/routes';
+import { authRouter } from './modules/auth/routes';
+import { pool } from './db';
+import { AppError, errorHandler, notFound, ok, requestContext } from './http';
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(requestContext);
+  app.use(express.json({ limit: '100kb' }));
+
+  // Liveness: is the process running?
+  app.get('/health', (_req, res) => ok(res, { status: 'ok' }));
+
+  // Readiness: can we reach the database?
+  app.get('/ready', async (_req, res) => {
+    try {
+      await pool.query('SELECT 1');
+      ok(res, { status: 'ready' });
+    } catch {
+      throw new AppError(503, 'NOT_READY', 'Database unavailable');
+    }
+  });
+
+  // Versioned API. Modules are mounted here in the next parts.
+  const v1 = express.Router();
+  v1.use('/auth', authRouter);
+  v1.use('/audit-events', auditRouter);
+  app.use('/api/v1', v1);
+
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+}
