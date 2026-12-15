@@ -7,7 +7,9 @@ import { writeAudit } from '../../audit';
 import { config } from '../../config';
 import { pool, withTransaction } from '../../db';
 import { AppError, ok } from '../../http';
-import { enqueueWebhook, type WebhookJob } from '../../queue';
+import { log } from '../../logger';
+import { enqueue, enqueueWebhook, type WebhookJob } from '../../queue';
+import { queueNotifications } from '../notifications/service';
 
 /** HMAC-SHA256 of the exact raw body, compared in constant time. */
 export function verifySignature(rawBody: Buffer, signature: string | undefined, secret: string): boolean {
@@ -61,7 +63,6 @@ webhookRouter.post('/webhooks/razorpay', express.raw({ type: 'application/json',
   await enqueueWebhook({ provider: 'razorpay', eventId });
   ok(res, { received: true, duplicate });
 });
-
 const paidPayload = z.object({
   payload: z.object({
     payment_link: z.object({ entity: z.object({ id: z.string(), reference_id: z.string() }) }),
@@ -73,11 +74,13 @@ const closedPayload = z.object({
 });
 
 export type WebhookOutcome = 'credited' | 'already_credited' | 'expired' | 'ignored' | 'duplicate';
+type Handled = { outcome: WebhookOutcome; notificationIds: string[] };
 
 /** Run by the worker. One DB transaction; safe to run any number of times for the same event. */
 export async function processWebhookEvent(job: WebhookJob): Promise<WebhookOutcome> {
+  let handled: Handled;
   try {
-    return await withTransaction((c) => handleEvent(c, job));
+    handled = await withTransaction((c) => handleEvent(c, job));
   } catch (err) {
     await pool.query(
       `UPDATE webhook_events SET attempts = attempts + 1, last_error = $3 WHERE provider = $1 AND event_id = $2`,
@@ -85,9 +88,18 @@ export async function processWebhookEvent(job: WebhookJob): Promise<WebhookOutco
     );
     throw err;
   }
+  // Only after COMMIT. If queueing fails, the rows stay 'pending' and `npm run jobs:recover` sends them.
+  for (const notificationId of handled.notificationIds) {
+    try {
+      await enqueue({ notificationId });
+    } catch (err) {
+      log.warn('could not queue notification', { notificationId, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return handled.outcome;
 }
 
-async function handleEvent(c: pg.PoolClient, job: WebhookJob): Promise<WebhookOutcome> {
+async function handleEvent(c: pg.PoolClient, job: WebhookJob): Promise<Handled> {
   // Row lock: two workers can never process the same event at the same time.
   const { rows } = await c.query<{ event_type: string; payload: unknown; processed_at: Date | null }>(
     `SELECT event_type, payload, processed_at FROM webhook_events
@@ -96,13 +108,13 @@ async function handleEvent(c: pg.PoolClient, job: WebhookJob): Promise<WebhookOu
   );
   const event = rows[0];
   if (!event) throw new UnrecoverableError('Webhook event not found');
-  if (event.processed_at) return 'duplicate';
+  if (event.processed_at) return { outcome: 'duplicate', notificationIds: [] };
 
-  let outcome: WebhookOutcome = 'ignored';
+  let handled: Handled = { outcome: 'ignored', notificationIds: [] };
   if (event.event_type === 'payment_link.paid') {
-    outcome = await creditWallet(c, event.payload, job.eventId);
+    handled = await creditWallet(c, event.payload, job.eventId);
   } else if (event.event_type === 'payment_link.expired' || event.event_type === 'payment_link.cancelled') {
-    outcome = await expireIntent(c, event.payload);
+    handled = { outcome: await expireIntent(c, event.payload), notificationIds: [] };
   }
 
   await c.query(
@@ -110,22 +122,26 @@ async function handleEvent(c: pg.PoolClient, job: WebhookJob): Promise<WebhookOu
      WHERE provider = $1 AND event_id = $2`,
     [job.provider, job.eventId],
   );
-  return outcome;
+  return handled;
 }
-
-async function creditWallet(c: pg.PoolClient, payload: unknown, eventId: string): Promise<WebhookOutcome> {
+async function creditWallet(c: pg.PoolClient, payload: unknown, eventId: string): Promise<Handled> {
   const parsed = paidPayload.safeParse(payload);
   if (!parsed.success) throw new UnrecoverableError('Malformed payment_link.paid payload');
   const link = parsed.data.payload.payment_link.entity;
   const payment = parsed.data.payload.payment.entity;
 
-  const { rows } = await c.query<{ id: string; wallet_id: string; amount: string; currency: string; status: string }>(
-    `SELECT id, wallet_id, amount, currency, status FROM payment_intents WHERE provider_reference = $1 FOR UPDATE`,
+  const { rows } = await c.query<{
+    id: string; customer_id: string; wallet_id: string; amount: string; currency: string; status: string;
+  }>(
+    `SELECT id, customer_id, wallet_id, amount, currency, status FROM payment_intents
+     WHERE provider_reference = $1 FOR UPDATE`,
     [link.id],
   );
   const intent = rows[0];
   if (!intent || intent.id !== link.reference_id) throw new UnrecoverableError(`Unknown payment link ${link.id}`);
-  if (intent.status === 'succeeded' || intent.status === 'refunded') return 'already_credited';
+  if (intent.status === 'succeeded' || intent.status === 'refunded') {
+    return { outcome: 'already_credited', notificationIds: [] };
+  }
   if (intent.status !== 'pending') {
     throw new UnrecoverableError(`Payment received for a ${intent.status} intent: needs manual review`);
   }
@@ -158,9 +174,13 @@ async function creditWallet(c: pg.PoolClient, payload: unknown, eventId: string)
     actorType: 'system', action: 'payment_intent.succeeded', entityType: 'payment_intent', entityId: intent.id,
     metadata: { amount: intent.amount, providerPaymentId: payment.id, eventId },
   });
-  return 'credited';
-}
 
+  // Outbox: written in the same transaction as the money, sent after COMMIT.
+  const notificationIds = await queueNotifications(c, intent.customer_id, 'wallet_topup_succeeded', {
+    amount: intent.amount, currency: intent.currency, paymentIntentId: intent.id,
+  });
+  return { outcome: 'credited', notificationIds };
+}
 async function expireIntent(c: pg.PoolClient, payload: unknown): Promise<WebhookOutcome> {
   const parsed = closedPayload.safeParse(payload);
   if (!parsed.success) throw new UnrecoverableError('Malformed payment_link payload');

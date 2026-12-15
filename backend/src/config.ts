@@ -10,6 +10,12 @@ const schema = z.object({
   RAZORPAY_KEY_ID: z.string().startsWith('rzp_test_', 'Only Razorpay TEST keys (rzp_test_...) are allowed').optional(),
   RAZORPAY_KEY_SECRET: z.string().min(10).optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().min(16).optional(),
+  // Email: Ethereal sandbox only (messages never reach real inboxes)
+  SMTP_HOST: z.literal('smtp.ethereal.email', 'Only the Ethereal email sandbox is allowed').optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  EMAIL_FROM: z.string().default('FinCore <no-reply@fincore.test>'),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -32,5 +38,12 @@ export const config = {
     keyId: env.RAZORPAY_KEY_ID,
     keySecret: env.RAZORPAY_KEY_SECRET,
     webhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
+  },
+  smtp: {
+    host: env.SMTP_HOST,
+    port: env.SMTP_PORT,
+    user: env.SMTP_USER,
+    pass: env.SMTP_PASS,
+    from: env.EMAIL_FROM,
   },
 };

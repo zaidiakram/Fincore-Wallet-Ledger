@@ -6,7 +6,7 @@ import { config } from '../src/config';
 import { pool } from '../src/db';
 import { setPaymentProvider, type PaymentProvider } from '../src/integrations/provider';
 import { processWebhookEvent, verifySignature } from '../src/modules/payments/webhook';
-import { setEnqueuer, type WebhookJob } from '../src/queue';
+import { setEnqueuer, type QueueJob } from '../src/queue';
 import { app, bearer, customerWithWallet } from './api-helpers';
 
 const SECRET = 'test_webhook_secret_0123456789';
@@ -19,7 +19,7 @@ const fakeProvider: PaymentProvider = {
   },
 };
 
-let jobs: WebhookJob[];
+let jobs: QueueJob[];
 beforeAll(() => {
   config.razorpay.webhookSecret = SECRET;
   setPaymentProvider(fakeProvider);
