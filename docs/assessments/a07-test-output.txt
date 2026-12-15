@@ -1,0 +1,57 @@
+﻿
+> fincore-backend@0.1.0 test
+> dotenv -e ../.env -- vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/zaidi/Fincore-Wallet-Ledger/backend[39m
+
+ [32mΓ£ô[39m test/auth.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 562[2mms[22m[39m
+ [32mΓ£ô[39m test/ledger.test.ts [2m([22m[2m26 tests[22m[2m)[22m[33m 684[2mms[22m[39m
+ [32mΓ£ô[39m test/app.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 117[2mms[22m[39m
+ [32mΓ£ô[39m test/auth-api.test.ts [2m([22m[2m18 tests[22m[2m)[22m[33m 3783[2mms[22m[39m
+   [32mΓ£ô[39m login and MFA [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m gives the same error for a wrong password and an unknown email, and audits it[33m 364[2mms[22m[39m
+   [32mΓ£ô[39m sessions, refresh and logout [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m re-authentication rejects a wrong password and issues a step-up token for the right one[33m 395[2mms[22m[39m
+   [32mΓ£ô[39m authorization [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m requires a step-up token from the same session for a sensitive action[33m 419[2mms[22m[39m
+ [32mΓ£ô[39m test/accounts-api.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 5191[2mms[22m[39m
+   [32mΓ£ô[39m customer profile [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m lets a customer read only their own profile[33m 440[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m lets staff read any customer profile[33m 314[2mms[22m[39m
+   [32mΓ£ô[39m wallets [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m does not let staff or other customers create wallets[33m 525[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m shows balances from the ledger and hides wallets from other customers[33m 505[2mms[22m[39m
+   [32mΓ£ô[39m beneficiaries [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m adds a beneficiary by account number and rejects duplicates[33m 467[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m removes a beneficiary, hides it, and allows adding it again[33m 476[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m protects beneficiaries from other customers and blocks staff writes[33m 950[2mms[22m[39m
+ [32mΓ£ô[39m test/transfers-api.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 12527[2mms[22m[39m
+   [32mΓ£ô[39m sending money [2m(6)[22m
+     [33m[2mΓ£ô[22m[39m moves money atomically between two wallets[33m 776[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m records a failed transfer when the balance is too low[33m 611[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m treats held funds as unavailable[33m 625[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m validates amounts and description[33m 605[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m only allows the sender's own wallet and own active beneficiaries[33m 825[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m lets only the sender and staff view a transfer[33m 969[2mms[22m[39m
+   [32mΓ£ô[39m confirmation and idempotency [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m requires step-up confirmation, an idempotency key and a customer role[33m 850[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m replays the same response for a retried request and moves money only once[33m 595[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m rejects reusing a key for a different request[33m 596[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m replays a failed result as well[33m 575[2mms[22m[39m
+   [32mΓ£ô[39m concurrency [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m serializes concurrent transfers so money is never overspent[33m 664[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m executes concurrent retries with the same key exactly once[33m 626[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m handles transfers in both directions at the same time without deadlock[33m 828[2mms[22m[39m
+   [32mΓ£ô[39m reversal [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m lets a finance admin reverse a completed transfer exactly once[33m 905[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m blocks customers and requires step-up for admins[33m 840[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m refuses a reversal if the recipient has already spent the money[33m 1017[2mms[22m[39m
+   [32mΓ£ô[39m database guards [2m(1)[22m
+     [33m[2mΓ£ô[22m[39m rejects invalid transfer state changes even from direct SQL[33m 612[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m6 passed[39m[22m[90m (6)[39m
+[2m      Tests [22m [1m[32m89 passed[39m[22m[90m (89)[39m
+[2m   Start at [22m 18:16:50
+[2m   Duration [22m 13.90s[2m (tests 84%, import 15%, transform 1%)[22m
+

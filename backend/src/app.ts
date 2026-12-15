@@ -1,9 +1,10 @@
 import express from 'express';
+import { pool } from './db';
+import { AppError, errorHandler, notFound, ok, requestContext } from './http';
 import { accountsRouter } from './modules/accounts/routes';
 import { auditRouter } from './modules/audit/routes';
 import { authRouter } from './modules/auth/routes';
-import { pool } from './db';
-import { AppError, errorHandler, notFound, ok, requestContext } from './http';
+import { transfersRouter } from './modules/transfers/routes';
 
 export function createApp() {
   const app = express();
@@ -24,11 +25,12 @@ export function createApp() {
     }
   });
 
-  // Versioned API. Modules are mounted here in the next parts.
+  // Versioned API
   const v1 = express.Router();
   v1.use('/auth', authRouter);
   v1.use('/audit-events', auditRouter);
   v1.use(accountsRouter);
+  v1.use(transfersRouter);
   app.use('/api/v1', v1);
 
   app.use(notFound);
