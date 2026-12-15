@@ -4,12 +4,18 @@ import { AppError, errorHandler, notFound, ok, requestContext } from './http';
 import { accountsRouter } from './modules/accounts/routes';
 import { auditRouter } from './modules/audit/routes';
 import { authRouter } from './modules/auth/routes';
+import { paymentsRouter } from './modules/payments/routes';
+import { webhookRouter } from './modules/payments/webhook';
 import { transfersRouter } from './modules/transfers/routes';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use(requestContext);
+
+  
+  app.use('/api/v1', webhookRouter);
+
   app.use(express.json({ limit: '100kb' }));
 
   // Liveness: is the process running?
@@ -31,6 +37,7 @@ export function createApp() {
   v1.use('/audit-events', auditRouter);
   v1.use(accountsRouter);
   v1.use(transfersRouter);
+  v1.use(paymentsRouter);
   app.use('/api/v1', v1);
 
   app.use(notFound);

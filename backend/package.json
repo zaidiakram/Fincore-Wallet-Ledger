@@ -10,11 +10,16 @@
     "migrate:down": "dotenv -e ../.env -- node-pg-migrate down -m migrations",
     "migrate:test": "dotenv -e ../.env -- node-pg-migrate up -m migrations -d DATABASE_URL_TEST",
     "test": "dotenv -e ../.env -- vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "worker": "dotenv -e ../.env -- tsx src/worker.ts",
+    "jobs:recover": "dotenv -e ../.env -- tsx src/scripts/recover-jobs.ts"
   },
   "dependencies": {
+    "bullmq": "^6.7.14",
     "express": "^5.3.0",
+    "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^10.6.7",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
@@ -22,6 +27,7 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "dotenv-cli": "^11.1.0",
@@ -32,4 +38,3 @@
     "vitest": "^5.1.2"
   }
 }
-
