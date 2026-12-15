@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CreateLinkInput, PaymentLink, PaymentProvider } from './provider';
+import type { CreateLinkInput, PaymentLink, PaymentProvider, Refund, RefundInput } from './provider';
 
 /** retryable = safe to try again (timeout, network error, 429, 5xx). */
 export class ProviderError extends Error {
@@ -19,6 +19,7 @@ type Options = {
 };
 
 const linkSchema = z.object({ id: z.string(), short_url: z.string().url(), status: z.string() });
+const refundSchema = z.object({ id: z.string(), status: z.string(), notes: z.unknown().optional() });
 
 /** Never trust a provider response blindly: validate its shape. */
 function toLink(raw: unknown): PaymentLink {
@@ -63,9 +64,32 @@ export class RazorpayProvider implements PaymentProvider {
     }
   }
 
+  async refundPayment(input: RefundInput): Promise<Refund> {
+    const path = `/v1/payments/${encodeURIComponent(input.paymentId)}`;
+    // 1) Retry-safe: a refund we already made for this intent is found by its note, never made twice.
+    const existing = (await this.request('GET', `${path}/refunds`)) as { items?: unknown[] };
+    for (const item of existing.items ?? []) {
+      const r = refundSchema.safeParse(item);
+      const notes = r.success ? (r.data.notes as Record<string, unknown> | undefined) : undefined;
+      if (r.success && notes?.payment_intent_id === input.paymentIntentId) {
+        return { id: r.data.id, status: r.data.status };
+      }
+    }
+    // 2) Exactly ONE attempt: a timed-out refund may still have gone through.
+    const created = refundSchema.safeParse(
+      await this.request(
+        'POST',
+        `${path}/refund`,
+        { amount: Number(input.amountMinor), notes: { payment_intent_id: input.paymentIntentId } },
+        1,
+      ),
+    );
+    if (!created.success) throw new ProviderError('Unexpected response from payment provider', false);
+    return { id: created.data.id, status: created.data.status };
+  }
   /** HTTP call with timeout + bounded retries (exponential backoff: 200ms, 400ms, ...). */
-  private async request(method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
-    const maxAttempts = this.options.maxAttempts ?? 3;
+  private async request(method: 'GET' | 'POST', path: string, body?: unknown, attempts?: number): Promise<unknown> {
+    const maxAttempts = attempts ?? this.options.maxAttempts ?? 3;
     const doFetch = this.options.fetchImpl ?? fetch;
     const sleep = this.options.sleep ?? delay;
 

@@ -135,3 +135,31 @@ describe('Razorpay client', () => {
     );
   });
 });
+describe('Razorpay client: refunds', () => {
+  const REFUND = { paymentId: 'pay_123', amountMinor: '50000', paymentIntentId: INPUT.referenceId };
+
+  it('reuses a refund already made for this intent (never refunds twice)', async () => {
+    const { provider, calls } = setup([
+      json(200, { items: [{ id: 'rfnd_1', status: 'processed', notes: { payment_intent_id: INPUT.referenceId } }] }),
+    ]);
+    expect(await provider.refundPayment(REFUND)).toEqual({ id: 'rfnd_1', status: 'processed' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].init.method).toBe('GET');
+  });
+
+  it('creates one refund with the amount in paise and our intent id in notes', async () => {
+    const { provider, calls } = setup([json(200, { items: [] }), json(200, { id: 'rfnd_2', status: 'pending' })]);
+    expect(await provider.refundPayment(REFUND)).toEqual({ id: 'rfnd_2', status: 'pending' });
+
+    expect(calls[1].url).toBe('https://api.razorpay.com/v1/payments/pay_123/refund');
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({
+      amount: 50000, notes: { payment_intent_id: INPUT.referenceId },
+    });
+  });
+
+  it('never retries the refund POST (a timed-out refund may have gone through)', async () => {
+    const { provider, calls } = setup([json(200, { items: [] }), json(503, {}), json(200, { id: 'rfnd_3', status: 'pending' })]);
+    await expect(provider.refundPayment(REFUND)).rejects.toMatchObject({ status: 503 });
+    expect(calls).toHaveLength(2);
+  });
+});

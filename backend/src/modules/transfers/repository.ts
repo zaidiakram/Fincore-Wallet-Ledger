@@ -63,7 +63,7 @@ export async function availableBalance(db: Db, accountId: string): Promise<bigin
 export async function postLedgerMovement(
   db: Db,
   p: {
-    type: 'transfer' | 'reversal';
+    type: 'transfer' | 'reversal' | 'refund';
     idempotencyKey: string;
     reversesId?: string | null;
     description?: string | null;
