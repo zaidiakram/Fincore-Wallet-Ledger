@@ -41,12 +41,13 @@ If port 5432 is busy, set POSTGRES_PORT=5433 in .env and use 5433 in both databa
 ## Assessments
 | Assessment | Status | Docs |
 |---|---|---|
-| A02 REST APIs | In progress (accounts, wallets, beneficiaries done) | docs/assessments/a02-rest-apis.md |
+| A02 REST APIs | In progress (accounts, wallets, beneficiaries, transfers, reversals done) | docs/assessments/a02-rest-apis.md |
 | A03 Ledger database | Done | docs/assessments/a03-ledger-database.md |
 | A04 Identity and authorization | Done | docs/assessments/a04-auth.md |
+| A07 Transfer engine | Done | docs/assessments/a07-transfer-engine.md |
 
 ## Git workflow
 - `main` is protected. All changes go through Pull Requests.
 - Branch names: feat/, fix/, chore/, docs/, test/, ci/, hotfix/
-- Commit messages follow Conventional Commits, e.g. feat(auth): add refresh token rotation
+- Commit messages follow Conventional Commits, e.g. feat(transfers): add idempotency keys
 - Releases are tagged vMAJOR.MINOR.PATCH.
