@@ -128,20 +128,15 @@ jobs:
           } > .env
       - name: Build images
         run: docker compose build
-      - name: Scan backend image (fail on critical, fixable vulnerabilities)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: fincore-backend:local
-          severity: CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-      - name: Scan analytics image
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: fincore-analytics:local
-          severity: CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
+      # Trivy runs from its official image pinned to 0.69.3, a version NOT affected by the
+      # March 2026 trivy-action / Trivy supply-chain compromise (GHSA-69fq-xp46-6x23).
+      # The old trivy-action tags were deleted after that incident.
+      - name: Scan images (Trivy, fail on critical fixable vulnerabilities)
+        run: |
+          for image in fincore-backend:local fincore-analytics:local; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.3 \
+              image --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$image"
+          done
       - name: Start the full stack (staging validation)
         run: |
           docker compose up -d
