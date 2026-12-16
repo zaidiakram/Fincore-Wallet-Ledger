@@ -1,0 +1,120 @@
+# Full stack, production-like. Secrets come from .env at run time; none are baked into images.
+#   docker compose up -d --build
+name: fincore
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  API_PORT: "4000"
+  # Inside containers the database and Redis are reached by service name, not localhost.
+  DATABASE_URL: postgres://${POSTGRES_USER:-fincore}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-fincore}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET}
+  SMTP_HOST: ${SMTP_HOST}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER}
+  SMTP_PASS: ${SMTP_PASS}
+  EMAIL_FROM: ${EMAIL_FROM}
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fincore}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-fincore}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [data]          # no published port: not reachable from the host or internet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    command: ["sh", "-c", "redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redisdata:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:                    # runs once, then the API starts
+    build: { context: ., dockerfile: backend/Dockerfile }
+    image: fincore-backend:local
+    command: ["/app/node_modules/.bin/node-pg-migrate", "up", "-m", "migrations"]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-fincore}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fincore}
+    healthcheck: { disable: true }
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+    <<: *hardening
+
+  api:
+    image: fincore-backend:local
+    restart: unless-stopped
+    environment: *backend-env
+    ports:
+      - "127.0.0.1:4000:4000"   # only the API is published, and only on this machine
+    networks: [data, edge]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+    <<: *hardening
+
+  worker:
+    image: fincore-backend:local
+    restart: unless-stopped
+    command: ["node", "--import", "tsx", "src/worker.ts"]
+    environment: *backend-env
+    healthcheck: { disable: true }   # no HTTP port; restart policy brings it back if it exits
+    networks: [data, edge]           # edge: needs to reach the email sandbox
+    depends_on:
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 384M }
+    <<: *hardening
+
+  analytics:
+    build: { context: ./analytics-service }
+    image: fincore-analytics:local
+    restart: unless-stopped
+    environment:
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?set INTERNAL_API_TOKEN in .env}
+    networks: [data]          # internal only: called by the backend, never from outside
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    <<: *hardening
+
+networks:
+  data:
+    internal: true
+  edge: {}
+
+volumes:
+  pgdata:
+  redisdata:
