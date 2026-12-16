@@ -12,7 +12,8 @@
     "test": "dotenv -e ../.env -- vitest run",
     "typecheck": "tsc --noEmit",
     "worker": "dotenv -e ../.env -- tsx src/worker.ts",
-    "jobs:recover": "dotenv -e ../.env -- tsx src/scripts/recover-jobs.ts"
+    "jobs:recover": "dotenv -e ../.env -- tsx src/scripts/recover-jobs.ts",
+    "ledger:check": "dotenv -e ../.env -- tsx src/scripts/check-ledger.ts"
   },
   "dependencies": {
     "bullmq": "^6.7.14",

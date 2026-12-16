@@ -52,6 +52,7 @@ If port 5432 is busy, set POSTGRES_PORT=5433 in .env and use 5433 in both databa
 | A06 Risk analytics | Done | docs/assessments/a06-risk-analytics.md |
 | A07 Transfer engine | Done | docs/assessments/a07-transfer-engine.md |
 | A08 Payments, webhooks and jobs | Done | docs/assessments/a08-payments.md |
+| A12 Ledger and payment testing | Done (settlement flow not built) | docs/assessments/a12-ledger-payment-testing.md |
 
 ## Git workflow
 - `main` is protected. All changes go through Pull Requests.
