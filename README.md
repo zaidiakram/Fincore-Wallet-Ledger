@@ -6,6 +6,7 @@ Educational simulation only. **No real funds, banking credentials or personal da
 
 | Folder | Purpose |
 |---|---|
+| `frontend/` | Next.js customer and operations UI (own package.json) |
 | `backend/` | Express REST API, worker, PostgreSQL migrations, OpenAPI contract (`openapi.yaml`) |
 | `analytics-service/` | FastAPI: Decimal financial calculations and risk analytics |
 | `docs/` | Architecture, ER diagram, assessment write-ups and test evidence, Postman collection |
@@ -13,7 +14,7 @@ Educational simulation only. **No real funds, banking credentials or personal da
 | `.github/` | CI and release workflows, CODEOWNERS, pull request template |
 
 Architecture, data ownership, tech stack and ER diagram: [docs/architecture.md](docs/architecture.md).
-The Next.js frontend (A01) has **not been built yet**; see Known limitations.
+The Next.js frontend is in `frontend/`: `npm run dev --prefix frontend`, then http://localhost:3000.
 
 ## Prerequisites
 
@@ -86,7 +87,7 @@ CI runs all of this on every pull request, plus secret, dependency and image sca
 
 | # | Assessment | Status | Write-up |
 |---|---|---|---|
-| A01 | Financial customer frontend | **Not started** | - |
+| A01 | Financial customer frontend | Done (minimal, see limitations) | [a01-frontend.md](docs/assessments/a01-frontend.md) |
 | A02 | Financial REST APIs | Done | [a02-rest-apis.md](docs/assessments/a02-rest-apis.md) |
 | A03 | Double-entry ledger database | Done | [a03-ledger-database.md](docs/assessments/a03-ledger-database.md) |
 | A04 | Identity and authorization | Done | [a04-auth.md](docs/assessments/a04-auth.md) |
@@ -106,7 +107,7 @@ CI runs all of this on every pull request, plus secret, dependency and image sca
 
 Stated plainly so nothing mocked is presented as finished:
 
-- **A01 frontend not built**: no Next.js UI yet. Every feature is usable through the API (Swagger UI or Postman).
+- **A01 frontend is minimal**: login, dashboard, send money, disputes and an operations queue. No end-to-end (Playwright) tests and no frontend Docker image yet.
 - **A14 deployment not done**: no cloud VM, DNS, HTTPS, backups or monitoring yet. The release workflow's deploy steps are simulated; its approval, versioning and rollback flow is real.
 - **AI & Agentic Engineering extensions: not implemented** for any assessment.
 - **Settlement**: the `settlements` table exists, but no provider settlement / reconciliation flow, so "failed settlement" (A12, A15, capstone) is not demonstrated.
