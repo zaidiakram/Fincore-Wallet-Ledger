@@ -1,0 +1,13 @@
+# Changes to money logic, schema and calculations must be reviewed by the code owner.
+# With branch protection "Require review from Code Owners", these paths cannot merge unreviewed.
+
+*                                   @zaidiakram
+
+/backend/migrations/                @zaidiakram
+/backend/src/ledger-check.ts        @zaidiakram
+/backend/src/modules/transfers/     @zaidiakram
+/backend/src/modules/payments/      @zaidiakram
+/backend/src/modules/disputes/      @zaidiakram
+/backend/src/modules/statements/    @zaidiakram
+/analytics-service/app/calculations.py  @zaidiakram
+/analytics-service/app/risk.py      @zaidiakram
