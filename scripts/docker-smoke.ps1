@@ -27,4 +27,4 @@ Check 'no .env file inside the backend image' {
   [string]::IsNullOrWhiteSpace(($found -join ''))
 }
 
-if ($failed) { Write-Host "$failed check(s) failed"; exit 1 } else { Write-Host 'All checks passed' }
+if ($failed) { Write-Host "$failed check(s) failed"; exit 1 } else { Write-Host 'All checks passed'; exit 0 }
