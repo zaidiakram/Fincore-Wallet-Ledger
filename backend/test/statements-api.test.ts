@@ -103,3 +103,35 @@ describe('GET /wallets/:walletId/statement', () => {
     expect((await statement(c.token, 'not-a-uuid', '2026-12-01', '2026-12-31')).status).toBe(400);
   });
 });
+describe('statement CSV export', () => {
+  it('downloads the statement as CSV in INR, with spreadsheet formulas neutralised', async () => {
+    const c = await customerWithWallet();
+    await move(c.wallet.id, 'credit', 10000, 'Top-up');
+    await move(c.wallet.id, 'debit', 3000, '=HYPERLINK("http://evil.example")');
+    const today = indiaDay(0);
+
+    const res = await request(app)
+      .get(`${API}/wallets/${c.wallet.id}/statement`)
+      .query({ from: today, to: today, format: 'csv' })
+      .set(bearer(c.token));
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/text\/csv/);
+    expect(res.headers['content-disposition']).toContain(`statement-${today}-to-${today}.csv`);
+
+    const lines = res.text.replace(/^\uFEFF/, '').trim().split('\r\n');
+    expect(lines[0]).toBe('"date","type","description","direction","amount_inr","balance_after_inr","transaction_id"');
+    expect(lines[1]).toContain('"opening_balance","","","","0.00"');
+    expect(lines[2]).toContain('"Top-up","credit","100.00","100.00"');
+    expect(lines[3]).toContain(`"'=HYPERLINK(""http://evil.example"")","debit","30.00","70.00"`);
+    expect(lines[4]).toContain('"closing_balance","","","","70.00"');
+  });
+
+  it('rejects an unknown export format', async () => {
+    const c = await customerWithWallet();
+    const res = await request(app)
+      .get(`${API}/wallets/${c.wallet.id}/statement`)
+      .query({ from: indiaDay(0), to: indiaDay(0), format: 'pdf' })
+      .set(bearer(c.token));
+    expect(res.status).toBe(400);
+  });
+});

@@ -57,6 +57,7 @@ If port 5432 is busy, set POSTGRES_PORT=5433 in .env and use 5433 in both databa
 | A09 Containerized stack | Done (frontend pending) | docs/assessments/a09-docker.md |
 | A11 Secure CI/CD | Done (deploy simulated until A14) | docs/assessments/a11-ci-cd.md |
 | A15 Incident simulation | Done (failed settlement not built) | docs/assessments/a15-incident-simulation.md |
+| A13 API contracts | Done (Swagger at /api/docs, Postman in docs/api) | docs/assessments/a13-api-contracts.md |
 
 ## Git workflow
 - `main` is protected. All changes go through Pull Requests.
