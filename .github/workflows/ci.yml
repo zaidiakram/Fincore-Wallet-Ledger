@@ -124,6 +124,8 @@ jobs:
             echo "RAZORPAY_KEY_SECRET=ci_placeholder_secret"
             echo "RAZORPAY_WEBHOOK_SECRET=$(openssl rand -hex 16)"
             echo "SMTP_HOST=smtp.ethereal.email"
+            echo "SMTP_USER="
+            echo "SMTP_PASS="
             echo "EMAIL_FROM=FinCore <no-reply@fincore.test>"
           } > .env
       - name: Build images
