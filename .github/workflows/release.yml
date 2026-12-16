@@ -1,0 +1,97 @@
+name: Release
+
+# A version tag (v1.2.3) builds, pushes and attests images, then deploys to staging,
+# then waits for a manual approval before production.
+# Rollback: run this workflow by hand with an older tag; the already-built image for that tag is deployed again.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Existing release tag to deploy again (rollback), e.g. v0.9.0"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ github.event.inputs.version || github.ref_name }}
+
+jobs:
+  publish:
+    name: Build, push and sign images
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image names (registry names must be lowercase)
+        id: names
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "backend=ghcr.io/$owner/fincore-backend" >> "$GITHUB_OUTPUT"
+          echo "analytics=ghcr.io/$owner/fincore-analytics" >> "$GITHUB_OUTPUT"
+      - name: Build and push backend image
+        id: backend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.names.outputs.backend }}:${{ github.ref_name }}
+            ${{ steps.names.outputs.backend }}:sha-${{ github.sha }}
+      - name: Build and push analytics image
+        id: analytics
+        uses: docker/build-push-action@v6
+        with:
+          context: analytics-service
+          push: true
+          tags: |
+            ${{ steps.names.outputs.analytics }}:${{ github.ref_name }}
+            ${{ steps.names.outputs.analytics }}:sha-${{ github.sha }}
+      # Signed build provenance. Available for public repositories (and Enterprise for private ones).
+      - name: Attest backend image
+        continue-on-error: true
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.names.outputs.backend }}
+          subject-digest: ${{ steps.backend.outputs.digest }}
+          push-to-registry: true
+      - name: Attest analytics image
+        continue-on-error: true
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.names.outputs.analytics }}
+          subject-digest: ${{ steps.analytics.outputs.digest }}
+          push-to-registry: true
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: publish
+    if: always() && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Deploy (SIMULATED until a server exists, see A14)
+        run: echo "Would deploy fincore-backend:$VERSION and fincore-analytics:$VERSION to staging, then run the smoke test."
+
+  deploy-production:
+    name: Deploy to production (needs approval)
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment: production   # required reviewers are set in GitHub: Settings -> Environments -> production
+    steps:
+      - name: Deploy (SIMULATED until a server exists, see A14)
+        run: echo "Would deploy fincore-backend:$VERSION and fincore-analytics:$VERSION to production."
