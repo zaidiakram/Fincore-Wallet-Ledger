@@ -1,4 +1,5 @@
 import express from 'express';
+import { apiDocsRouter } from './api-docs';
 import { pool } from './db';
 import { AppError, errorHandler, notFound, ok, requestContext } from './http';
 import { accountsRouter } from './modules/accounts/routes';
@@ -32,6 +33,9 @@ export function createApp() {
       throw new AppError(503, 'NOT_READY', 'Database unavailable');
     }
   });
+
+  // API contract: Swagger UI and the OpenAPI document
+  app.use(apiDocsRouter());
 
   // Versioned API
   const v1 = express.Router();

@@ -15,7 +15,7 @@ const day = z.string().refine(isRealDate, 'Use a real date in the format YYYY-MM
 const daysInclusive = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
 
 export const statementQuery = z
-  .object({ from: day, to: day })
+  .object({ from: day, to: day, format: z.enum(['json', 'csv']).default('json') })
   // Guarded: these run only when both dates are valid.
   .refine((q) => !isRealDate(q.from) || !isRealDate(q.to) || q.from <= q.to, {
     message: '"from" must be on or before "to"',

@@ -1,0 +1,629 @@
+openapi: 3.1.0
+info:
+  title: FinCore API
+  version: 0.11.0
+  description: |
+    Simulated digital wallet, double-entry ledger and payment platform. TEST MODE ONLY: no real money.
+
+    - Money is always a string of whole paise: "50000" = INR 500.00. Never a floating-point number.
+    - Every response carries a `requestId`; quote it when reporting a problem.
+    - Lists are newest first and paginated with `limit` plus a cursor.
+    - Retried writes are safe with an `Idempotency-Key` header (transfers and top-ups): same key and same body returns the first result.
+    - Sensitive actions also need `X-Step-Up-Token` (password re-entered within the last 5 minutes, from `/auth/reauth`).
+    - Another customer's records return 404, so their existence is not revealed.
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local (npm run dev, or docker compose)
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+  - name: Accounts
+  - name: Transfers
+  - name: Payments
+  - name: Disputes
+  - name: Webhooks
+  - name: Operations
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a customer
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, password]
+              properties:
+                fullName: { type: string, maxLength: 200 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        "201": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login step 1 - password; returns an MFA challenge
+      description: Outside production the response also contains `devCode` (simulated MFA, no real SMS).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, maxLength: 128 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/mfa/verify:
+    post:
+      tags: [Auth]
+      summary: Login step 2 - 6-digit code; returns access and refresh tokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challengeId, code]
+              properties:
+                challengeId: { type: string, format: uuid }
+                code: { type: string, pattern: '^\d{6}$' }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: New access token; the refresh token is rotated (reusing an old one ends all sessions)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string, minLength: 20, maxLength: 200 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: End the session; access and refresh tokens stop working immediately
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/reauth:
+    post:
+      tags: [Auth]
+      summary: Re-enter the password; returns a 5-minute step-up token for sensitive actions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, maxLength: 128 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user and role
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /customers/{customerId}:
+    get:
+      tags: [Accounts]
+      summary: Customer profile (owner or staff)
+      parameters: [{ $ref: "#/components/parameters/CustomerId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /customers/{customerId}/wallets:
+    get:
+      tags: [Accounts]
+      summary: Wallets with balances from the ledger (owner or staff)
+      parameters: [{ $ref: "#/components/parameters/CustomerId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Accounts]
+      summary: Open a wallet (owner only; one per currency; INR only)
+      parameters: [{ $ref: "#/components/parameters/CustomerId" }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currency: { type: string, enum: [INR], default: INR }
+      responses:
+        "201": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /wallets/{walletId}:
+    get:
+      tags: [Accounts]
+      summary: Wallet with posted balance and available balance (posted minus active holds)
+      parameters: [{ $ref: "#/components/parameters/WalletId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /wallets/{walletId}/transactions:
+    get:
+      tags: [Accounts]
+      summary: Transaction history, newest first
+      parameters:
+        - { $ref: "#/components/parameters/WalletId" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { name: before, in: query, description: "Cursor: return entries older than this entry id", schema: { type: integer, minimum: 1 } }
+        - { name: type, in: query, schema: { type: string, enum: [deposit, withdrawal, transfer, fee, refund, reversal, settlement, adjustment] } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /wallets/{walletId}/statement:
+    get:
+      tags: [Accounts]
+      summary: Statement for an Indian-day date range, as JSON or a CSV download
+      description: Opening balance, every entry with its running balance, totals and closing balance, read from one database snapshot. At most 366 days and 2,000 entries.
+      parameters:
+        - { $ref: "#/components/parameters/WalletId" }
+        - { name: from, in: query, required: true, schema: { type: string, format: date }, example: "2026-12-01" }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, example: "2026-12-31" }
+        - { name: format, in: query, schema: { type: string, enum: [json, csv], default: json } }
+      responses:
+        "200":
+          description: Statement
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties: { data: { $ref: "#/components/schemas/Statement" } }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/BusinessRule" }
+  /customers/{customerId}/beneficiaries:
+    get:
+      tags: [Accounts]
+      summary: Saved recipients
+      parameters: [{ $ref: "#/components/parameters/CustomerId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Accounts]
+      summary: Add a recipient by account number (owner only)
+      parameters: [{ $ref: "#/components/parameters/CustomerId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accountNumber, nickname]
+              properties:
+                accountNumber: { type: string, pattern: '^FC\d{10}$', example: FC0123456789 }
+                nickname: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        "201": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /customers/{customerId}/beneficiaries/{beneficiaryId}:
+    delete:
+      tags: [Accounts]
+      summary: Remove a recipient (soft remove; can be added again later)
+      parameters:
+        - { $ref: "#/components/parameters/CustomerId" }
+        - { $ref: "#/components/parameters/BeneficiaryId" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /transfers:
+    post:
+      tags: [Transfers]
+      summary: Send money from your wallet to a saved recipient
+      description: |
+        One database transaction: both wallets are locked in a fixed order, the available balance is checked,
+        and a balanced double-entry ledger transaction is written. Not enough money gives a stored `failed`
+        transfer (422 INSUFFICIENT_FUNDS) and nothing moves. Lifecycle: completed -> reversed, or failed.
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/StepUpToken" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fromWalletId, beneficiaryId, amount]
+              properties:
+                fromWalletId: { type: string, format: uuid }
+                beneficiaryId: { type: string, format: uuid }
+                amount: { $ref: "#/components/schemas/Money" }
+                description: { type: string, maxLength: 140 }
+      responses:
+        "201":
+          description: Transfer completed (a replay of the same key returns the first result)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties: { data: { $ref: "#/components/schemas/Transfer" } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/BusinessRule" }
+  /transfers/{transferId}:
+    get:
+      tags: [Transfers]
+      summary: One transfer (sender or staff)
+      parameters: [{ $ref: "#/components/parameters/TransferId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /transfers/{transferId}/reverse:
+    post:
+      tags: [Transfers]
+      summary: Reverse a completed transfer (finance admin + step-up; once only)
+      parameters:
+        - { $ref: "#/components/parameters/TransferId" }
+        - { $ref: "#/components/parameters/StepUpToken" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 200 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/BusinessRule" }
+
+  /payment-intents:
+    post:
+      tags: [Payments]
+      summary: Start a wallet top-up; returns a Razorpay TEST checkout link
+      description: The wallet is credited later, only by a signed webhook. Lifecycle - pending -> succeeded -> refunded, or pending -> failed / expired.
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [walletId, amount]
+              properties:
+                walletId: { type: string, format: uuid }
+                amount: { $ref: "#/components/schemas/Money", description: "INR 1 to INR 1,00,000 (100 to 10000000 paise)" }
+      responses:
+        "201":
+          description: Payment intent created (200 with header Idempotent-Replayed for a replay)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties: { data: { $ref: "#/components/schemas/PaymentIntent" } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/BusinessRule" }
+        "502": { $ref: "#/components/responses/ProviderUnavailable" }
+  /payment-intents/{paymentIntentId}:
+    get:
+      tags: [Payments]
+      summary: One payment intent (owner or staff)
+      parameters: [{ $ref: "#/components/parameters/PaymentIntentId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /payment-intents/{paymentIntentId}/refund:
+    post:
+      tags: [Payments]
+      summary: Refund a succeeded top-up (finance admin + step-up; once only)
+      parameters:
+        - { $ref: "#/components/parameters/PaymentIntentId" }
+        - { $ref: "#/components/parameters/StepUpToken" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 200 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/BusinessRule" }
+        "502": { $ref: "#/components/responses/ProviderUnavailable" }
+
+  /disputes:
+    get:
+      tags: [Disputes]
+      summary: Disputes, newest first (customers see their own; staff see all)
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { name: status, in: query, schema: { type: string, enum: [open, resolved, rejected] } }
+        - { name: cursor, in: query, description: "Id of the last dispute on the previous page (nextCursor)", schema: { type: string, format: uuid } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Disputes]
+      summary: Dispute a transaction on your own wallet (customer; one open dispute per transaction)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [walletId, transactionId, reason]
+              properties:
+                walletId: { type: string, format: uuid }
+                transactionId: { type: string, format: uuid }
+                reason: { type: string, minLength: 10, maxLength: 1000 }
+      responses:
+        "201":
+          description: Dispute opened
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - properties: { data: { $ref: "#/components/schemas/Dispute" } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /disputes/{disputeId}:
+    get:
+      tags: [Disputes]
+      summary: One dispute (owner or staff)
+      parameters: [{ $ref: "#/components/parameters/DisputeId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /disputes/{disputeId}/resolve:
+    post:
+      tags: [Disputes]
+      summary: Close a dispute as resolved or rejected (support agent or finance admin). Moves no money.
+      parameters: [{ $ref: "#/components/parameters/DisputeId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome, note]
+              properties:
+                outcome: { type: string, enum: [resolved, rejected] }
+                note: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /webhooks/razorpay:
+    post:
+      tags: [Webhooks]
+      summary: Razorpay test-mode events (payment_link.paid, .expired, .cancelled)
+      description: |
+        Signature - `X-Razorpay-Signature` must equal hex(HMAC-SHA256(raw request body, RAZORPAY_WEBHOOK_SECRET)),
+        compared in constant time. The event is stored once per `X-Razorpay-Event-Id`, queued, and answered
+        with 200 at once; a duplicate delivery is a no-op. The wallet is credited by the worker.
+      security: []
+      parameters:
+        - { name: X-Razorpay-Signature, in: header, required: true, schema: { type: string } }
+        - { name: X-Razorpay-Event-Id, in: header, required: true, schema: { type: string, maxLength: 255 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /audit-events:
+    get:
+      tags: [Operations]
+      summary: Append-only audit trail (staff only), newest first
+      parameters: [{ $ref: "#/components/parameters/Limit" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from /auth/mfa/verify (valid 15 minutes, revoked on logout).
+  parameters:
+    CustomerId: { name: customerId, in: path, required: true, schema: { type: string, format: uuid } }
+    WalletId: { name: walletId, in: path, required: true, schema: { type: string, format: uuid } }
+    BeneficiaryId: { name: beneficiaryId, in: path, required: true, schema: { type: string, format: uuid } }
+    TransferId: { name: transferId, in: path, required: true, schema: { type: string, format: uuid } }
+    PaymentIntentId: { name: paymentIntentId, in: path, required: true, schema: { type: string, format: uuid } }
+    DisputeId: { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Unique per logical request. Same key and same body replays the first result; same key and a different body is 422 IDEMPOTENCY_KEY_REUSED.
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,255}$' }
+    StepUpToken:
+      name: X-Step-Up-Token
+      in: header
+      required: true
+      description: From POST /auth/reauth; valid 5 minutes and only for the same session.
+      schema: { type: string }
+  schemas:
+    Money:
+      type: string
+      pattern: '^(0|[1-9]\d{0,15})$'
+      description: Whole paise as text. "50000" = INR 500.00.
+      example: "50000"
+    Envelope:
+      type: object
+      required: [data, requestId]
+      properties:
+        data: {}
+        requestId: { type: string, format: uuid }
+    Error:
+      type: object
+      required: [error, requestId]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              examples: [VALIDATION_ERROR, INVALID_JSON, PAYLOAD_TOO_LARGE, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, INVALID_STATE, DISPUTE_ALREADY_OPEN, INSUFFICIENT_FUNDS, IDEMPOTENCY_KEY_REQUIRED, IDEMPOTENCY_KEY_REUSED, STATEMENT_TOO_LARGE, PROVIDER_UNAVAILABLE, INVALID_SIGNATURE]
+            message: { type: string }
+            details: {}
+        requestId: { type: string, format: uuid }
+    Transfer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [completed, failed, reversed] }
+        amount: { $ref: "#/components/schemas/Money" }
+        currency: { type: string, example: INR }
+    PaymentIntent:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, succeeded, failed, expired, refunded] }
+        walletId: { type: string, format: uuid }
+        amount: { $ref: "#/components/schemas/Money" }
+        currency: { type: string }
+        provider: { type: string }
+        checkoutUrl: { type: [string, "null"] }
+        failureReason: { type: [string, "null"] }
+        testMode: { type: boolean, const: true }
+    Dispute:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [open, resolved, rejected] }
+        walletId: { type: string, format: uuid }
+        transactionId: { type: string, format: uuid }
+        reason: { type: string }
+        resolutionNote: { type: [string, "null"] }
+        resolvedBy: { type: [string, "null"] }
+        resolvedAt: { type: [string, "null"], format: date-time }
+    Statement:
+      type: object
+      properties:
+        walletId: { type: string, format: uuid }
+        accountNumber: { type: string }
+        currency: { type: string }
+        period:
+          type: object
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+            timezone: { type: string, const: Asia/Kolkata }
+        openingBalance: { $ref: "#/components/schemas/Money" }
+        totalCredits: { $ref: "#/components/schemas/Money" }
+        totalDebits: { $ref: "#/components/schemas/Money" }
+        closingBalance: { type: string, description: "Whole paise; can be negative only for system accounts" }
+        entries:
+          type: array
+          items:
+            type: object
+            properties:
+              entryId: { type: string }
+              transactionId: { type: string, format: uuid }
+              type: { type: string }
+              description: { type: [string, "null"] }
+              direction: { type: string, enum: [debit, credit] }
+              amount: { $ref: "#/components/schemas/Money" }
+              balanceAfter: { type: string }
+              createdAt: { type: string, format: date-time }
+        testMode: { type: boolean, const: true }
+  responses:
+    Ok:
+      description: Success
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Envelope" }
+    ValidationError:
+      description: Invalid body, path, query or header (VALIDATION_ERROR, INVALID_JSON, IDEMPOTENCY_KEY_REQUIRED)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unauthorized:
+      description: Missing, expired or revoked login, or bad webhook signature
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Forbidden:
+      description: Wrong role, or a required step-up token is missing
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Unknown id, or it belongs to another customer
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Conflict:
+      description: Not allowed in the current state (INVALID_STATE, DISPUTE_ALREADY_OPEN, duplicates)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    BusinessRule:
+      description: A business rule refused it (INSUFFICIENT_FUNDS, IDEMPOTENCY_KEY_REUSED, STATEMENT_TOO_LARGE, ...)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    ProviderUnavailable:
+      description: The payment provider failed; nothing was changed
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
