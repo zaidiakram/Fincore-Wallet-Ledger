@@ -78,6 +78,13 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
+  if (err?.type === 'entity.too.large') {
+    res.status(413).json({
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large' },
+      requestId,
+    });
+    return;
+  }
   log.error('unhandled error', { requestId, error: err instanceof Error ? err.message : String(err) });
   res.status(500).json({
     error: { code: 'INTERNAL_ERROR', message: 'Something went wrong' },
