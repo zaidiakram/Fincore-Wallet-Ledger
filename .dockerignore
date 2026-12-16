@@ -1,0 +1,11 @@
+# Never send secrets, local installs or git history into an image
+.env
+.env.*
+!.env.example
+.git
+**/node_modules
+**/coverage
+**/dist
+analytics-service
+docs
+*.log
