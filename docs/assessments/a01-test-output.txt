@@ -1,0 +1,18 @@
+﻿
+> frontend@0.1.0 test
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/zaidi/Fincore-Wallet-Ledger/frontend[39m
+
+ [32mΓ£ô[39m src/lib/money.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32mΓ£ô[39m src/app/login/login.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 1653[2mms[22m[39m
+   [32mΓ£ô[39m login page [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m shows the safe error from the API when the password is wrong[33m 809[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m moves to the code step and shows the simulated MFA code in test mode[33m 560[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m8 passed[39m[22m[90m (8)[39m
+[2m   Start at [22m 23:28:50
+[2m   Duration [22m 7.13s[2m (environment 67%, setup 15%, tests 15%, import 2%, transform 1%)[22m
+
