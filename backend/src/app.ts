@@ -4,7 +4,9 @@ import { AppError, errorHandler, notFound, ok, requestContext } from './http';
 import { accountsRouter } from './modules/accounts/routes';
 import { auditRouter } from './modules/audit/routes';
 import { authRouter } from './modules/auth/routes';
+import { disputesRouter } from './modules/disputes/routes';
 import { paymentsRouter } from './modules/payments/routes';
+import { statementsRouter } from './modules/statements/routes';
 import { webhookRouter } from './modules/payments/webhook';
 import { transfersRouter } from './modules/transfers/routes';
 
@@ -38,6 +40,8 @@ export function createApp() {
   v1.use(accountsRouter);
   v1.use(transfersRouter);
   v1.use(paymentsRouter);
+  v1.use(disputesRouter);
+  v1.use(statementsRouter);
   app.use('/api/v1', v1);
 
   app.use(notFound);

@@ -1,0 +1,154 @@
+﻿
+> fincore-backend@0.1.0 test
+> dotenv -e ../.env -- vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mC:/Users/zaidi/Fincore-Wallet-Ledger/backend[39m
+
+ [32mΓ£ô[39m test/auth.test.ts [2m([22m[2m10 tests[22m[2m)[22m[33m 1158[2mms[22m[39m
+   [32mΓ£ô[39m password hashing [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m never stores the plain password and verifies correctly[33m 574[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m uses a random salt, so the same password gives different hashes[33m 392[2mms[22m[39m
+ [32mΓ£ô[39m test/ledger.test.ts [2m([22m[2m26 tests[22m[2m)[22m[33m 1259[2mms[22m[39m
+ [32mΓ£ô[39m test/razorpay.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 222[2mms[22m[39m
+ [32mΓ£ô[39m test/app.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 278[2mms[22m[39m
+ [32mΓ£ô[39m test/statements-api.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 3693[2mms[22m[39m
+   [32mΓ£ô[39m GET /wallets/:walletId/statement [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m lists the period's entries with a running balance and totals that match the ledger[33m 911[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m carries everything before the period into the opening balance[33m 602[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m owner and staff can read it; another customer gets 404; login is required[33m 1724[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m validates the period[33m 451[2mms[22m[39m
+ [32mΓ£ô[39m test/notifications.test.ts [2m([22m[2m9 tests[22m[2m)[22m[33m 5273[2mms[22m[39m
+   [32mΓ£ô[39m outbox: notifications are written together with the credit [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m creates email + SMS rows in the credit transaction and queues them after commit[33m 918[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m a customer without a phone gets only an email[33m 641[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m writes nothing when the credit is refused (rolled back together)[33m 671[2mms[22m[39m
+   [32mΓ£ô[39m sending notifications (worker) [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m sends the email with the amount and a test-mode label[33m 630[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m SMS is simulated and recorded as such[33m 618[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m never sends the same notification twice[33m 458[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m records each failure and marks it failed after the last attempt[33m 457[2mms[22m[39m
+   [32mΓ£ô[39m recovery (npm run jobs:recover) [2m(2)[22m
+     [33m[2mΓ£ô[22m[39m finds a failed notification, and --retry sends it again[33m 486[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m finds an unprocessed webhook event and queues it again[33m 385[2mms[22m[39m
+ [32mΓ£ô[39m test/webhooks.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 5552[2mms[22m[39m
+   [32mΓ£ô[39m POST /webhooks/razorpay [2m(5)[22m
+     [33m[2mΓ£ô[22m[39m rejects a wrong signature and stores nothing[33m 834[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m rejects a missing signature[33m 551[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m stores a valid event and queues one job[33m 636[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m ignores a duplicate delivery of an already processed event[33m 641[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m re-queues a duplicate that was not processed yet (safe: job id = event id)[33m 620[2mms[22m[39m
+   [32mΓ£ô[39m worker: processWebhookEvent [2m(6)[22m
+     [33m[2mΓ£ô[22m[39m credits the wallet through the ledger and marks the intent succeeded[33m 493[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m two workers on the same event at once credit only once[33m 450[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m a second event for the same payment does not credit again[33m 474[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m refuses a paid amount that does not match (no retry, nothing credited)[33m 419[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m marks the intent expired on payment_link.expired[33m 402[2mms[22m[39m
+ [32mΓ£ô[39m test/auth-api.test.ts [2m([22m[2m18 tests[22m[2m)[22m[33m 6955[2mms[22m[39m
+   [32mΓ£ô[39m registration [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m creates a customer user and stores only a password hash[33m 398[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m rejects a duplicate email (case-insensitive) with 409[33m 441[2mms[22m[39m
+   [32mΓ£ô[39m login and MFA [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m gives the same error for a wrong password and an unknown email, and audits it[33m 886[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m completes login with MFA and returns tokens that work on /me[33m 551[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m locks the MFA challenge after 5 wrong codes[33m 687[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m does not allow an MFA code to be used twice[33m 385[2mms[22m[39m
+   [32mΓ£ô[39m sessions, refresh and logout [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m rotates the refresh token, and reusing an old one ends all sessions[33m 410[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m logout immediately revokes both the access token and the refresh token[33m 373[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m re-authentication rejects a wrong password and issues a step-up token for the right one[33m 605[2mms[22m[39m
+   [32mΓ£ô[39m authorization [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m blocks a customer from a finance-only route and audits the denial[33m 339[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m requires a step-up token from the same session for a sensitive action[33m 657[2mms[22m[39m
+   [32mΓ£ô[39m audit events endpoint (operations only) [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m blocks customers[32m 300[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m filters by action and rejects invalid query values[32m 300[2mms[22m[39m
+ [32mΓ£ô[39m test/payments-api.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 7055[2mms[22m[39m
+   [32mΓ£ô[39m POST /payment-intents (wallet top-up) [2m(8)[22m
+     [33m[2mΓ£ô[22m[39m creates a pending intent with a checkout link[33m 790[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m replays the same Idempotency-Key without calling the provider again[33m 596[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m rejects the same key with a different body[33m 636[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m returns 502 and marks the intent failed when the provider is down[33m 582[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m validates the amount (paise, as text, INR 1 to INR 1,00,000)[33m 601[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m requires an Idempotency-Key[33m 389[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m cannot top up another customer's wallet (404, no provider call)[33m 707[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m staff cannot create a top-up[33m 656[2mms[22m[39m
+   [32mΓ£ô[39m GET /payment-intents/:id [2m(1)[22m
+     [33m[2mΓ£ô[22m[39m owner and staff can read it, another customer gets 404[33m 994[2mms[22m[39m
+   [32mΓ£ô[39m payment_intents database guards [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m blocks an illegal status change (pending -> refunded)[33m 352[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m cannot be marked succeeded without a ledger transaction[33m 366[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m amount is immutable and rows cannot be deleted[33m 378[2mms[22m[39m
+ [32mΓ£ô[39m test/refunds-api.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 7208[2mms[22m[39m
+   [32mΓ£ô[39m POST /payment-intents/:id/refund [2m(7)[22m
+     [33m[2mΓ£ô[22m[39m refunds a succeeded top-up through the ledger and records who did it[33m 1733[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m cannot refund the same payment twice[33m 1613[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m refuses when the customer already spent the money (nothing changes)[33m 942[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m rolls back everything when the provider is down[33m 913[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m only a finance admin with a fresh step-up can refund[33m 824[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m requires a reason[33m 795[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m the database refuses a "refunded" status without refund details[33m 379[2mms[22m[39m
+ [32mΓ£ô[39m test/accounts-api.test.ts [2m([22m[2m13 tests[22m[2m)[22m[33m 8697[2mms[22m[39m
+   [32mΓ£ô[39m customer profile [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m lets a customer read only their own profile[33m 994[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m lets staff read any customer profile[33m 764[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m validates ids and requires login[33m 546[2mms[22m[39m
+   [32mΓ£ô[39m wallets [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m creates one INR wallet per customer, labelled as simulated[33m 605[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m rejects unsupported currencies[33m 399[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m does not let staff or other customers create wallets[33m 869[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m shows balances from the ledger and hides wallets from other customers[33m 781[2mms[22m[39m
+   [32mΓ£ô[39m transaction history [2m(2)[22m
+     [33m[2mΓ£ô[22m[39m lists newest first, shows reversed status and paginates with a cursor[33m 419[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m filters by type and validates query values[33m 422[2mms[22m[39m
+   [32mΓ£ô[39m beneficiaries [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m adds a beneficiary by account number and rejects duplicates[33m 681[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m rejects own wallet, unknown accounts and malformed account numbers[33m 349[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m removes a beneficiary, hides it, and allows adding it again[33m 650[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m protects beneficiaries from other customers and blocks staff writes[33m 1202[2mms[22m[39m
+ [32mΓ£ô[39m test/disputes-api.test.ts [2m([22m[2m12 tests[22m[2m)[22m[33m 9241[2mms[22m[39m
+   [32mΓ£ô[39m POST /disputes [2m(5)[22m
+     [33m[2mΓ£ô[22m[39m lets a customer dispute a transaction on their own wallet, and audits it[33m 860[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m allows only one open dispute per transaction[33m 613[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m validates the input[33m 638[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m cannot dispute another customer's wallet or a transaction that is not on the wallet[33m 1147[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m staff cannot open a dispute[33m 724[2mms[22m[39m
+   [32mΓ£ô[39m reading disputes [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m owner and staff can read a dispute; another customer gets 404[33m 1053[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m customers list only their own disputes, newest first, with a cursor[33m 823[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m staff can filter all disputes by status, and query values are validated[33m 653[2mms[22m[39m
+   [32mΓ£ô[39m POST /disputes/:id/resolve [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m a support agent resolves it; no money moves, and it cannot be closed twice[33m 656[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m a finance admin can reject it, and a new dispute can then be opened on the same transaction[33m 595[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m only a support agent or finance admin can close a dispute, and input is validated[33m 847[2mms[22m[39m
+   [32mΓ£ô[39m disputes database guards [2m(1)[22m
+     [33m[2mΓ£ô[22m[39m blocks reopening, closing without details, and deleting, even from direct SQL[33m 625[2mms[22m[39m
+ [32mΓ£ô[39m test/transfers-api.test.ts [2m([22m[2m17 tests[22m[2m)[22m[33m 17416[2mms[22m[39m
+   [32mΓ£ô[39m sending money [2m(6)[22m
+     [33m[2mΓ£ô[22m[39m moves money atomically between two wallets[33m 1864[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m records a failed transfer when the balance is too low[33m 1429[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m treats held funds as unavailable[33m 1022[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m validates amounts and description[33m 952[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m only allows the sender's own wallet and own active beneficiaries[33m 1186[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m lets only the sender and staff view a transfer[33m 1363[2mms[22m[39m
+   [32mΓ£ô[39m confirmation and idempotency [2m(4)[22m
+     [33m[2mΓ£ô[22m[39m requires step-up confirmation, an idempotency key and a customer role[33m 983[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m replays the same response for a retried request and moves money only once[33m 734[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m rejects reusing a key for a different request[33m 764[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m replays a failed result as well[33m 671[2mms[22m[39m
+   [32mΓ£ô[39m concurrency [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m serializes concurrent transfers so money is never overspent[33m 938[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m executes concurrent retries with the same key exactly once[33m 696[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m handles transfers in both directions at the same time without deadlock[33m 1016[2mms[22m[39m
+   [32mΓ£ô[39m reversal [2m(3)[22m
+     [33m[2mΓ£ô[22m[39m lets a finance admin reverse a completed transfer exactly once[33m 1007[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m blocks customers and requires step-up for admins[33m 968[2mms[22m[39m
+     [33m[2mΓ£ô[22m[39m refuses a reversal if the recipient has already spent the money[33m 1155[2mms[22m[39m
+   [32mΓ£ô[39m database guards [2m(1)[22m
+     [33m[2mΓ£ô[22m[39m rejects invalid transfer state changes even from direct SQL[33m 658[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m13 passed[39m[22m[90m (13)[39m
+[2m      Tests [22m [1m[32m158 passed[39m[22m[90m (158)[39m
+[2m   Start at [22m 09:09:55
+[2m   Duration [22m 21.04s[2m (tests 70%, import 28%, transform 1%)[22m
+
