@@ -20,6 +20,14 @@ The Next.js frontend is in `frontend/`: `npm run dev --prefix frontend`, then ht
 
 Node.js 20.9+, Python 3.11+, Docker Desktop, Git.
 
+## Live demo
+
+- App: https://fincore-web-jhoz.onrender.com
+- API health: https://fincore-api-0a78.onrender.com/health
+- API docs: https://fincore-api-0a78.onrender.com/api/docs
+
+Simulated test mode only: no real money. Demo login details are shared with reviewers separately.
+
 ## Option A: full stack in Docker
 
 ~~~
@@ -100,7 +108,7 @@ CI runs all of this on every pull request, plus secret, dependency and image sca
 | A11 | Secure financial CI/CD | Done (deploy step simulated) | [a11-ci-cd.md](docs/assessments/a11-ci-cd.md) |
 | A12 | Ledger and payment testing | Done (no settlement flow) | [a12-ledger-payment-testing.md](docs/assessments/a12-ledger-payment-testing.md) |
 | A13 | Financial API contracts | Done | [a13-api-contracts.md](docs/assessments/a13-api-contracts.md) |
-| A14 | Secure deployment and recovery | **Not started** | - |
+| A14 | Secure deployment and recovery | **Done** (live on Render + Neon) | [a14](docs/assessments/a14-secure-deployment.md) |
 | A15 | Financial incident simulation | Done (no failed-settlement scenario) | [a15-incident-simulation.md](docs/assessments/a15-incident-simulation.md) |
 
 ## Known limitations
@@ -108,7 +116,8 @@ CI runs all of this on every pull request, plus secret, dependency and image sca
 Stated plainly so nothing mocked is presented as finished:
 
 - **A01 frontend is minimal**: login, dashboard, send money, disputes and an operations queue. No end-to-end (Playwright) tests and no frontend Docker image yet.
-- **A14 deployment not done**: no cloud VM, DNS, HTTPS, backups or monitoring yet. The release workflow's deploy steps are simulated; its approval, versioning and rollback flow is real.
+- **Free-tier hosting**: Render free services sleep after 15 idle minutes (first request takes about a minute). No background worker on the free plan, so queued email/SMS jobs are not processed live.
+- **Demo MFA code**: the live demo shows the simulated MFA code on screen so reviewers can log in. A real deployment would send it by SMS or an authenticator app.
 - **AI & Agentic Engineering extensions: not implemented** for any assessment.
 - **Settlement**: the `settlements` table exists, but no provider settlement / reconciliation flow, so "failed settlement" (A12, A15, capstone) is not demonstrated.
 - **Live Razorpay webhook** was not demonstrated end to end (needs a public tunnel); the webhook path is covered by tests with correctly signed events.
@@ -116,6 +125,6 @@ Stated plainly so nothing mocked is presented as finished:
 
 ## Git workflow
 
-- `main` is protected: changes only through pull requests, and the four CI checks must pass.
+- `main` is protected: changes only through pull requests, and the five CI checks must pass.
 - Branches: `feat/`, `fix/`, `test/`, `docs/`, `chore/`, `ci/`, `hotfix/`. Commits: `type(scope): summary`.
 - Releases are annotated tags `vMAJOR.MINOR.PATCH`; production deploy needs approval. See [a10-git-governance.md](docs/assessments/a10-git-governance.md).
