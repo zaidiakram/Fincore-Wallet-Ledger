@@ -16,6 +16,8 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   EMAIL_FROM: z.string().default('FinCore <no-reply@fincore.test>'),
+  // Public simulated demo only: show the MFA code on screen even when NODE_ENV=production
+  DEMO_SHOW_MFA_CODE: z.enum(['true', 'false']).default('false'),
 });
 
 const parsed = schema.safeParse(process.env);
@@ -30,6 +32,7 @@ const isTest = Boolean(process.env.VITEST);
 export const config = {
   env: env.NODE_ENV,
   isTest,
+  demoShowMfaCode: env.DEMO_SHOW_MFA_CODE === 'true',
   port: env.API_PORT,
   databaseUrl: isTest ? (env.DATABASE_URL_TEST ?? '') : env.DATABASE_URL,
   jwtAccessSecret: env.JWT_ACCESS_SECRET,

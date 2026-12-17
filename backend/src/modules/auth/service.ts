@@ -101,7 +101,7 @@ export async function login(input: z.infer<typeof loginSchema>, requestId: strin
   return {
     mfaRequired: true,
     challengeId,
-    ...(config.env !== 'production' ? { devCode: code } : {}),
+    ...(config.env !== 'production' || config.demoShowMfaCode ? { devCode: code } : {}),
   };
 }
 
